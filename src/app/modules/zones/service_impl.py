@@ -1,8 +1,12 @@
+from math import ceil
 from fastapi import HTTPException
+
 from .service import ZoneService
 from .repository import ZoneRepository
 from .mapper import ZoneMapper
 from .schemas import ZoneCreate, ZoneUpdate, ZoneResponse
+
+from app.core.pagination import PaginationParams, PaginatedResponse
 
 
 class ZoneServiceImpl(ZoneService):
@@ -27,22 +31,43 @@ class ZoneServiceImpl(ZoneService):
 
         try:
             self.repository.create(zone)
+
             response = ZoneMapper.to_response(zone)
+
             self.db.commit()
+
             return response
 
         except Exception:
             self.db.rollback()
             raise
 
-    def get_all(self) -> list[ZoneResponse]:
+    def get_all(
+        self,
+        pagination: PaginationParams,
+        q: str | None = None,
+        sort: str = "asc"
+    ) -> PaginatedResponse[ZoneResponse]:
 
-        zones = self.repository.get_all()
+        zones, total = self.repository.get_all(
+            pagination.page,
+            pagination.size,
+            q,
+            sort
+        )
 
-        return [
+        items = [
             ZoneMapper.to_response(zone)
             for zone in zones
         ]
+
+        return PaginatedResponse[ZoneResponse](
+            items=items,
+            total=total,
+            page=pagination.page,
+            size=pagination.size,
+            pages=ceil(total / pagination.size)
+        )
 
     def get_by_id(self, zone_id: int) -> ZoneResponse:
 
@@ -56,17 +81,27 @@ class ZoneServiceImpl(ZoneService):
 
         return ZoneMapper.to_response(zone)
 
-    def update(self, zone_id: int, data: ZoneUpdate) -> ZoneResponse:
+    def update(
+        self,
+        zone_id: int,
+        data: ZoneUpdate
+    ) -> ZoneResponse:
 
         zone = self.repository.get_by_id(zone_id)
 
         if zone is None:
-            raise HTTPException(404, "Zone introuvable")
+            raise HTTPException(
+                status_code=404,
+                detail="Zone introuvable"
+            )
 
         changes = data.model_dump(exclude_unset=True)
 
         if any(value is None for value in changes.values()):
-            raise HTTPException(422, "Les champs ne peuvent pas être null")
+            raise HTTPException(
+                status_code=422,
+                detail="Les champs ne peuvent pas être null"
+            )
 
         if data.code_postal is not None:
 
@@ -75,13 +110,20 @@ class ZoneServiceImpl(ZoneService):
             )
 
             if existing and existing.id != zone_id:
-                raise HTTPException(409, "Code postal déjà utilisé")
+                raise HTTPException(
+                    status_code=409,
+                    detail="Code postal déjà utilisé"
+                )
 
         try:
             ZoneMapper.update_model(zone, data)
+
             self.repository.update(zone)
+
             response = ZoneMapper.to_response(zone)
+
             self.db.commit()
+
             return response
 
         except Exception:
@@ -93,15 +135,20 @@ class ZoneServiceImpl(ZoneService):
         zone = self.repository.get_by_id(zone_id)
 
         if zone is None:
-            raise HTTPException(404, "Zone introuvable")
+            raise HTTPException(
+                status_code=404,
+                detail="Zone introuvable"
+            )
 
         if zone.livreurs or zone.colis:
             raise HTTPException(
-                409, "Cette zone est liée à des livreurs ou des colis"
+                status_code=409,
+                detail="Zone liée à des livreurs ou des colis"
             )
 
         try:
             self.repository.delete(zone)
+
             self.db.commit()
 
         except Exception:

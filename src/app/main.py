@@ -1,18 +1,7 @@
-from fastapi import FastAPI, Depends
-from sqlalchemy import text
-from sqlalchemy.orm import Session
+from fastapi import FastAPI
+from app.modules.zones.router import router as zone_router
 
-from app.core.database import get_db
+app = FastAPI(title="Smart Delivery")
 
-app = FastAPI()
+app.include_router(zone_router)
 
-
-@app.get("/")
-def home():
-    return {"message": "SmartLogi API"}
-
-
-@app.get("/db-test")
-def test_database(db: Session = Depends(get_db)):
-    db.execute(text("SELECT 1"))
-    return {"database": "connected"}

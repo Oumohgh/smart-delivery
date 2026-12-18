@@ -1,30 +1,58 @@
-from sqlachemy.orm import Session
-from .models import zone
+from sqlalchemy.orm import Session
+from .models import Zone
 
 
 class ZoneRepository:
-    
-    def _init_(self,db:Session):
-        self.db=db
 
-    def create(self,zone:Zone):
+    def __init__(self, db: Session):
+        self.db = db
+
+    def create(self, zone: Zone):
         self.db.add(zone)
         self.db.flush()
         return zone
 
-    def get_all(self):
-        return self.db.queury(Zone).all()
+    def get_all(
+        self,
+        page: int = 1,
+        size: int = 10,
+        q: str | None = None,
+        sort: str = "asc"
+    ):
 
-    def get_by_id(self,zone_id:int):
-        return self.db.get(Zone,zone_id)
-    
-    def get_by_code_postal(self,code_postal:str):
-        return self.db.query(Zone).filtrer(Zone.code_postal==code_postal).first()
-    
-    def update(self,zone:Zone):
+        query = self.db.query(Zone)
+
+        if q:
+            query = query.filter(
+                Zone.nom.ilike(f"%{q}%") |
+                Zone.code_postal.ilike(f"%{q}%")
+            )
+
+        total = query.count()
+
+        if sort == "desc":
+            query = query.order_by(Zone.id.desc())
+        else:
+            query = query.order_by(Zone.id.asc())
+
+        zones = query.offset(
+            (page - 1) * size
+        ).limit(size).all()
+
+        return zones, total
+
+    def get_by_id(self, zone_id: int):
+        return self.db.get(Zone, zone_id)
+
+    def get_by_code_postal(self, code_postal: str):
+        return self.db.query(Zone).filter(
+            Zone.code_postal == code_postal
+        ).first()
+
+    def update(self, zone: Zone):
         self.db.flush()
         return zone
 
-    def delete (self,zone:Zone):
+    def delete(self, zone: Zone):
         self.db.delete(zone)
         self.db.flush()

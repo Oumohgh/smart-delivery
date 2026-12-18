@@ -1,5 +1,7 @@
 from abc import ABC, abstractmethod
+
 from .schemas import ZoneCreate, ZoneUpdate, ZoneResponse
+from app.core.pagination import PaginationParams, PaginatedResponse
 
 
 class ZoneService(ABC):
@@ -9,7 +11,12 @@ class ZoneService(ABC):
         pass
 
     @abstractmethod
-    def get_all(self) -> list[ZoneResponse]:
+    def get_all(
+        self,
+        pagination: PaginationParams,
+        q: str | None = None,
+        sort: str = "asc"
+    ) -> PaginatedResponse[ZoneResponse]:
         pass
 
     @abstractmethod
@@ -17,7 +24,11 @@ class ZoneService(ABC):
         pass
 
     @abstractmethod
-    def update(self, zone_id: int, data: ZoneUpdate) -> ZoneResponse:
+    def update(
+        self,
+        zone_id: int,
+        data: ZoneUpdate
+    ) -> ZoneResponse:
         pass
 
     @abstractmethod
