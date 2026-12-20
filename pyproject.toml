@@ -1,7 +1,7 @@
 [project]
 name = "smart-delivery"
 version = "0.1.0"
-description = "Add your description here"
+description = "API REST de gestion des livraisons de colis"
 readme = "README.md"
 authors = [
     { name = "oughlane", email = "mohammedoughlane72@gmail.com" }
@@ -11,19 +11,24 @@ dependencies = [
     "alembic>=1.20.1",
     "email-validator>=2.4.0",
     "fastapi>=0.168.0",
+    "pillow>=13.0.0",
     "psycopg[binary]>=3.3.10",
     "pydantic-settings>=2.16.4",
+    "pypdf>=7.4.2",
     "python-multipart>=0.0.34",
     "sqlalchemy>=2.1.10",
     "uvicorn[standard]>=0.56.0",
 ]
 
 [project.scripts]
-smart-delivery = "smart_delivery:main"
+smart-delivery = "app.main:run"
 
 [build-system]
 requires = ["uv_build>=0.12.13,<0.13.0"]
 build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "app"
 
 [dependency-groups]
 dev = [

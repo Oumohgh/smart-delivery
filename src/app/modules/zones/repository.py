@@ -1,58 +1,21 @@
+from sqlalchemy import select
 from sqlalchemy.orm import Session
+
+from app.core.crud import ReferenceRepository
+from app.core.pagination import PaginationParams
+
 from .models import Zone
 
 
-class ZoneRepository:
-
+class ZoneRepository(ReferenceRepository[Zone]):
     def __init__(self, db: Session):
-        self.db = db
+        super().__init__(db, Zone)
 
-    def create(self, zone: Zone):
-        self.db.add(zone)
-        self.db.flush()
-        return zone
+    def get_all(self, pagination: PaginationParams) -> tuple[list[Zone], int]:
+        return self.search(pagination, (Zone.nom, Zone.code_postal))
 
-    def get_all(
-        self,
-        page: int = 1,
-        size: int = 10,
-        q: str | None = None,
-        sort: str = "asc"
-    ):
+    def has_links(self, resource_id: int) -> bool:
+        return self.exists((Zone.id == resource_id) & (Zone.livreurs.any() | Zone.colis.any()))
 
-        query = self.db.query(Zone)
-
-        if q:
-            query = query.filter(
-                Zone.nom.ilike(f"%{q}%") |
-                Zone.code_postal.ilike(f"%{q}%")
-            )
-
-        total = query.count()
-
-        if sort == "desc":
-            query = query.order_by(Zone.id.desc())
-        else:
-            query = query.order_by(Zone.id.asc())
-
-        zones = query.offset(
-            (page - 1) * size
-        ).limit(size).all()
-
-        return zones, total
-
-    def get_by_id(self, zone_id: int):
-        return self.db.get(Zone, zone_id)
-
-    def get_by_code_postal(self, code_postal: str):
-        return self.db.query(Zone).filter(
-            Zone.code_postal == code_postal
-        ).first()
-
-    def update(self, zone: Zone):
-        self.db.flush()
-        return zone
-
-    def delete(self, zone: Zone):
-        self.db.delete(zone)
-        self.db.flush()
+    def get_by_code_postal(self, code_postal: str) -> Zone | None:
+        return self.db.scalar(select(Zone).where(Zone.code_postal == code_postal))

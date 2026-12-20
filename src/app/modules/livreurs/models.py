@@ -12,7 +12,7 @@ class Livreur(Base):
     telephone: Mapped[str] = mapped_column(String(30))
     vehicule: Mapped[str] = mapped_column(String(100))
 
-    id_zone: Mapped[int] = mapped_column(ForeignKey("zones.id"))
+    id_zone: Mapped[int] = mapped_column(ForeignKey("zones.id", ondelete="RESTRICT"), index=True)
 
     zone: Mapped["Zone"] = relationship(back_populates="livreurs")
 

@@ -1,16 +1,18 @@
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
+
+from app.core.schemas import InputSchema, PatchSchema
 
 
-class ZoneCreate(BaseModel):
+class ZoneCreate(InputSchema):
     nom: str = Field(min_length=1, max_length=100)
     code_postal: str = Field(min_length=1, max_length=10)
 
-class ZoneUpdate(BaseModel):
+
+class ZoneUpdate(PatchSchema):
     nom: str | None = Field(default=None, min_length=1, max_length=100)
     code_postal: str | None = Field(default=None, min_length=1, max_length=10)
 
-class ZoneResponse(BaseModel):
-    id: int
-    nom: str
-    code_postal: str
+
+class ZoneResponse(ZoneCreate):
     model_config = ConfigDict(from_attributes=True)
+    id: int
