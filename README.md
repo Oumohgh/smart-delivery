@@ -66,6 +66,8 @@ Les listes utilisent `page`, `size`, `q` et `sort=asc|desc`. Les colis acceptent
 
 Les erreurs les plus utiles à montrer sont `404` pour une ressource absente, `403` pour un autre livreur, `409` pour un doublon ou une transition impossible et `422` pour un livreur hors zone ou une preuve manquante ou invalide.
 
+Les erreurs utilisent le format `{"error":{"code":"NOT_FOUND","message":"Colis introuvable"}}`. Le code est destiné aux clients de l’API. Le message est lisible par l’utilisateur. Une erreur technique `500` renvoie un message générique.
+
 ## Architecture
 
 Les routers définissent le contrat HTTP et injectent un service par requête. Les schémas Pydantic valident les données. Les mappers convertissent les données d’entrée et de sortie. Les repositories exécutent les requêtes SQLAlchemy. Le service vérifie les règles métier et possède le commit. Pour une opération sur un colis, ses écritures et celles de l’historique utilisent la même session.

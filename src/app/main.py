@@ -4,7 +4,7 @@ from fastapi import FastAPI
 
 import app.models  # Register the ORM relationships before any repository uses them.
 from app.core.config import settings
-from app.core.exception_handlers import ErrorResponse, InvalidResponse, register_exception_handlers
+from app.core.exception_handlers import ErrorResponse, register_exception_handlers
 from app.modules.clients.router import router as clients_router
 from app.modules.colis.router import router as colis_router
 from app.modules.destinataires.router import router as destinataires_router
@@ -17,7 +17,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 app = FastAPI(
     title=settings.APP_NAME,
     responses={
-        422: {"model": InvalidResponse, "description": "Données invalides"},
+        422: {"model": ErrorResponse, "description": "Données invalides"},
         500: {"model": ErrorResponse, "description": "Erreur interne"},
     },
 )

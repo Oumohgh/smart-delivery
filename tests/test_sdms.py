@@ -68,10 +68,17 @@ def test_swagger_and_reference_crud(api):
     assert {"200", "403", "404", "409", "422", "500"} <= set(status_docs)
     zone, other, client, destinataire, livreur, _, _ = references(api)
     assert api.get("/zones/", params={"q": "040", "size": 1}).json()["items"] == [zone]
-    assert api.get("/zones/", params={"size": 0}).status_code == 422
+    invalide = api.get("/zones/", params={"size": 0})
+    assert invalide.status_code == 422
+    assert invalide.json() == {"error": {"code": "VALIDATION_ERROR", "message": "Données invalides"}}
     assert api.get("/zones/", params={"sort": "autre"}).status_code == 422
-    assert api.get("/zones/999").status_code == 404
-    assert api.post("/zones/", json={"nom": "Doublon", "code_postal": "04000"}).status_code == 409
+    absente = api.get("/zones/999")
+    assert absente.status_code == 404 and absente.json()["error"]["code"] == "NOT_FOUND"
+    doublon = api.post("/zones/", json={"nom": "Doublon", "code_postal": "04000"})
+    assert doublon.status_code == 409 and doublon.json()["error"]["code"] == "CONFLICT"
+    methode = api.put("/zones/")
+    assert methode.status_code == 405 and methode.json()["error"]["code"] == "METHOD_NOT_ALLOWED"
+    assert methode.headers["allow"]
     assert api.delete(f"/zones/{zone['id']}").status_code == 409
     assert api.patch(f"/zones/{zone['id']}", json={"nom": None}).status_code == 422
     assert api.patch(f"/zones/{zone['id']}", json={"nom": "Médina"}).json()["nom"] == "Médina"
@@ -112,7 +119,8 @@ def test_full_delivery_lifecycle(api, tmp_path):
     assert api.patch(f"/livreurs/{second['id']}", json={"id_zone": other["id"]}).status_code == 409
     for path, item in [("clients-expediteurs", client), ("destinataires", destinataire), ("livreurs", second)]:
         assert api.delete(f"/{path}/{item['id']}").status_code == 409
-    assert transition(api, colis_id, livreur["id"], "COLLECTE").status_code == 403
+    interdit = transition(api, colis_id, livreur["id"], "COLLECTE")
+    assert interdit.status_code == 403 and interdit.json()["error"]["code"] == "FORBIDDEN"
     assert transition(api, colis_id, second["id"], "EN_STOCK").status_code == 409
     assert api.post(proof_url, files={"fichier": ("test.png", b"invalid", "image/png")}).status_code == 409
 
@@ -193,7 +201,7 @@ def test_zone_change_and_delete_cascade(api, database):
         assert connection.scalar(text("SELECT count(*) FROM historique_livraison")) == 0
 
 
-def test_history_failure_rolls_back_flushed_parcel_and_event(api, monkeypatch):
+def test_history_failure_rolls_back_flushed_parcel_and_event(api, monkeypatch, caplog):
     from app.modules.historique.repository import HistoriqueRepository
 
     zone, _, client, destinataire, livreur, _, _ = references(api)
@@ -206,7 +214,10 @@ def test_history_failure_rolls_back_flushed_parcel_and_event(api, monkeypatch):
 
     monkeypatch.setattr(HistoriqueRepository, "append", fail_after_flush)
     error = assign(api, colis_id, livreur["id"])
-    assert error.status_code == 500 and error.json() == {"detail": "Erreur interne du serveur"}
+    assert error.status_code == 500
+    assert error.json() == {"error": {"code": "INTERNAL_ERROR", "message": "Erreur interne du serveur"}}
+    assert "RuntimeError" in caplog.text
+    assert "test interne volontaire" not in caplog.text
     assert api.get(f"/colis/{colis_id}").json()["id_livreur"] is None
     assert len(api.get(f"/colis/{colis_id}/historique").json()) == 1
 
