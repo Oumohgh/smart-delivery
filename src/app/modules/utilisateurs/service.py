@@ -18,8 +18,13 @@ class UtilisateurService(ABC):
         pass
 
     @abstractmethod
-    def delete(self, utilisateur_id: int) -> None:
+    def delete(
+        self,
+        utilisateur_id: int,
+        current_user_id: int
+    ) -> None:
         pass
-@abstractmethod
-def authenticate(self,email: str,password: str) -> UtilisateurResponse | None:
-    pass
+
+    @abstractmethod
+    def authenticate(self,email: str,password: str) -> UtilisateurResponse | None:
+        pass
