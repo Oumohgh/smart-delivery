@@ -1,55 +1,53 @@
 import os
-from pathlib import Path
-from uuid import uuid4
+import secrets
 
 import pytest
-from sqlalchemy import create_engine, make_url, text
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+# Never import application settings against a deployment URL in this process.
+os.environ["DATABASE_URL"] = "sqlite://"
+os.environ["JWT_SECRET_KEY"] = secrets.token_hex(32)
+os.environ["GROQ_API_KEY"] = ""
+os.environ["PUBLIC_TRACKING_ENABLED"] = "true"
+
+from app.core.database import Base, get_db, make_engine  # noqa: E402
+from app.main import app  # noqa: E402
 
 
 @pytest.fixture(scope="session")
-def database():
-    test_url = os.environ.get("SDMS_TEST_DATABASE_URL")
-    if not test_url:
-        pytest.skip("Définir SDMS_TEST_DATABASE_URL avec un PostgreSQL de test dédié")
-    url = make_url(test_url)
-    if url.get_backend_name() != "postgresql":
-        pytest.fail("Les tests d'intégration exigent PostgreSQL")
-
-    schema = f"sdms_test_{uuid4().hex}"
-    admin = create_engine(url)
-    with admin.begin() as connection:
-        connection.execute(text(f'CREATE SCHEMA "{schema}"'))
-    scoped_url = url.update_query_dict({"options": f"-csearch_path={schema}"})
+def test_engine(tmp_path_factory):
+    path = tmp_path_factory.mktemp("smartlogi") / "test.db"
+    engine = make_engine(f"sqlite:///{path.as_posix()}")
+    Base.metadata.create_all(bind=engine)
     try:
-        with pytest.MonkeyPatch.context() as env:
-            env.setenv("DATABASE_URL", scoped_url.render_as_string(hide_password=False))
-            env.setenv("DEBUG", "false")
-
-            from alembic import command
-            from alembic.config import Config
-            from app.core.database import engine
-
-            config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
-            command.upgrade(config, "head")
-            command.downgrade(config, "4eb48d7dd6df")
-            command.upgrade(config, "head")
-            command.check(config)
-            yield engine
-            engine.dispose()
+        yield engine
     finally:
-        with admin.begin() as connection:
-            connection.execute(text(f'DROP SCHEMA "{schema}" CASCADE'))
-        admin.dispose()
+        engine.dispose()
 
 
-@pytest.fixture
-def api(database, tmp_path, monkeypatch):
-    from fastapi.testclient import TestClient
-    from app.core.config import settings
-    from app.main import app
+@pytest.fixture(scope="function")
+def db_session(test_engine):
+    with test_engine.connect() as connection:
+        transaction = connection.begin()
+        try:
+            with Session(
+                bind=connection, autoflush=False, expire_on_commit=False,
+                join_transaction_mode="create_savepoint",
+            ) as session:
+                yield session
+        finally:
+            transaction.rollback()
 
-    with database.begin() as connection:
-        connection.execute(text("TRUNCATE zones, clients, destinataires RESTART IDENTITY CASCADE"))
-    monkeypatch.setattr(settings, "UPLOAD_DIR", tmp_path)
-    with TestClient(app, raise_server_exceptions=False) as client:
-        yield client
+
+@pytest.fixture(scope="function")
+def client(db_session):
+    def override_get_db():
+        yield db_session
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        app.dependency_overrides.pop(get_db, None)

@@ -7,3 +7,9 @@ __pycache__/
 uploads/
 dist/
 build/
+node_modules/
+.smartlogi-dev/
+.coverage
+htmlcov/
+.env.*
+!.env.example
